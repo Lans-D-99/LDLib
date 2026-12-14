@@ -138,7 +138,7 @@ class StringSelect extends Component {
             'options' => $this->options,
             'placeholder' => $this->placeholder,
             'min_values' => $this->minValues,
-            'max_values' => $this->maxValues,
+            'max_values' => $this->maxValues === null ? null : min($this->maxValues,$this->optionsCount()),
             'disabled' => $this->disabled
         ]);
     }
