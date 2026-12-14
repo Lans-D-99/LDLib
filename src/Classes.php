@@ -149,7 +149,8 @@ class OperationResult {
             $s = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,2);
             $this->errorLine = "{$s[0]['file']}:{$s[0]['line']}";
         }
-        else switch ($resultType) {
+
+        if (empty($resultMsg)) switch ($resultType) {
             case ErrorType::INVALID_DATA: $this->resultMsg = 'Invalid data.'; break;
             case ErrorType::NOT_AUTHENTICATED: $this->resultMsg = 'User not authenticated.'; break;
             case ErrorType::NOT_ENOUGH_PRIVILEGES: $this->resultMsg = 'User not authorized.'; break;
