@@ -125,6 +125,11 @@ enum Permissions:int {
     case USE_EXTERNAL_APPS = 1 << 50;
 }
 
+enum IntegrationType:int {
+    case GUILD_INSTALL = 0;
+    case USER_INSTALL = 1;
+}
+
 enum InteractionType:int {
     case PING = 1;
     case APPLICATION_COMMAND = 2;
@@ -349,7 +354,6 @@ class Discord {
     }
 
     public function updateCommands():bool {
-        $commands = $this->functionalities->getCommandsArray();
 
         $res = $this->api_getCurrentUserGuilds();
         if ($res['httpCode'] !== 200) {
@@ -357,6 +361,14 @@ class Discord {
             return false;
         }
 
+        $commands = $this->functionalities->getGlobalCommandsArray();
+        $this->api_overwriteGlobalApplicationCommands($commands);
+        if ($res['httpCode'] !== 200) {
+            Logger::log(LogLevel::ERROR, 'DISCORD', "Couldn't overwrite commands: {$res['res']}");
+            return false;
+        }
+
+        $commands = $this->functionalities->getGuildCommandsArray();
         $guilds = json_decode($res['res'],true);
         foreach ($guilds as $guild) {
             $res = $this->api_overwriteGuildApplicationCommands($guild['id'],$commands);
@@ -558,11 +570,11 @@ class Discord {
             case 'INTERACTION_CREATE':
                 $interaction = json_decode($frame->data,true)['d'];
                 $i = Interaction::fromArray($interaction);
-                if ($i->context !== InteractionContextType::GUILD) break;
                 switch ($i->type) {
                     case InteractionType::APPLICATION_COMMAND:
                         assert($i->data instanceof ApplicationCommandInteractionData);
-                        $f = $this->functionalities->getGuildSlashCommand($i->data->name)?->getResolver($i->data->getFullName());
+                        $f = $this->functionalities->getGuildSlashCommand($i->data->name)?->getResolver($i->data->getFullName())
+                            ?? $this->functionalities->getGlobalSlashCommand($i->data->name)?->getResolver($i->data->getFullName());
                         if ($f == null) break;
                         $f(new SlashCommandContext($this,$frame,$pdo),$i->data,$pdo,$valkey);
                         if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
@@ -901,6 +913,16 @@ class Discord {
         return $res;
     }
 
+    public function api_overwriteGlobalApplicationCommands(array $commands, int $retryXTimes=1) {
+        do $res = curl_quickRequest("{$this->apiUrl}/applications/{$this->botId}/commands",[
+            CURLOPT_CUSTOMREQUEST => "PUT",
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ["Content-Type: application/json", "Authorization: Bot {$this->botToken}"],
+            CURLOPT_POSTFIELDS => json_encode($commands, JSON_THROW_ON_ERROR)
+        ],10); while (@$res['httpCode'] === 429 && $retryXTimes-- > 0 && @usleep(floatval(json_decode($res['res'],true)['retry_after'])*10000000) == null);
+        if ($res['httpCode'] !== 200) Logger::log(LogLevel::ERROR, 'DISCORD', "overwriteGuildApplicationCommands error {$res['httpCode']}: {$res['res']}");
+        return $res;
+    }
     public function api_overwriteGuildApplicationCommands(string $serverId, array $commands, int $retryXTimes=1) {
         do $res = curl_quickRequest("{$this->apiUrl}/applications/{$this->botId}/guilds/$serverId/commands",[
             CURLOPT_CUSTOMREQUEST => "PUT",

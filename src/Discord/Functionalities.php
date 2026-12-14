@@ -19,6 +19,8 @@ namespace LDLib\Discord\Functionality;
 
 use LDLib\Discord\ApplicationCommandOptionType;
 use LDLib\Discord\ApplicationCommandType;
+use LDLib\Discord\IntegrationType;
+use LDLib\Discord\Objects\InteractionContextType;
 use Swoole\Timer;
 
 enum EntryPointCommandHandlerType:int {
@@ -57,6 +59,7 @@ class Functionalities {
     public function addGlobalUserCommand(GlobalUserCommand $cmd) { return $this->globalUserCommands[$cmd->name] = $cmd; }
     public function addGlobalMessageCommand(GlobalMessageCommand $cmd) { return $this->globalMessageCommands[$cmd->name] = $cmd; }
     public function addGlobalPrimaryEntryPointCommand(GlobalPrimaryEntryPointCommand $cmd) { return $this->globalPrimaryEntryPointCommands[$cmd->name] = $cmd; }
+    public function getGlobalSlashCommand(string $name):?GlobalSlashCommand { return $this->globalSlashCommands[explode(' ',$name,1)[0]]??null; }
 
     public function addGuildSlashCommand(GuildSlashCommand $cmd) { return $this->guildSlashCommands[$cmd->name] = $cmd; }
     public function addGuildUserCommand(GuildUserCommand $cmd) { return $this->guildUserCommands[$cmd->name] = $cmd; }
@@ -104,7 +107,12 @@ class Functionalities {
     public function addReceiver_onThreadCreate(string $name, callable $f):callable { return $this->receivers_onThreadCreate[$name] = $f; }
     public function addReceiver_onVoiceStateUpdate(string $name, callable $f):callable { return $this->receivers_onVoiceStateUpdate[$name] = $f; }
 
-    public function getCommandsArray():array {
+    public function getGlobalCommandsArray():array {
+        $a = [];
+        foreach ($this->globalSlashCommands as $cmd) $a[] = $cmd->toArray();
+        return $a;
+    }
+    public function getGuildCommandsArray():array {
         $a = [];
         foreach ($this->guildSlashCommands as $cmd) $a[] = $cmd->toArray();
         return $a;
@@ -124,10 +132,10 @@ class AutocompleteResponse {
 }
 
 class GlobalCommand {
-    public ?array $integrationTypes = null;
-    public ?array $contexts = null;
-
-    public function __construct(public string $name, public ?\Closure $resolver=null, public ?string $defaultMemberPermissions=null, public ?array $nameLocalizations=null, public bool $nsfw=false) {
+    public function __construct(
+        public string $name, public ?\Closure $resolver=null, public ?array $integrationTypes=null, public ?array $contexts=null, public ?string $defaultMemberPermissions=null,
+        public ?array $nameLocalizations=null, public bool $nsfw=false
+    ) {
         $nameLength = strlen($name);
         if ($nameLength < 1 || $nameLength > 32) throw new \Exception("Command name too long: '{$name}'.");
     }
@@ -138,7 +146,7 @@ class GlobalCommand {
             'name_localizations' => $this->nameLocalizations,
             'default_member_permissions' => $this->defaultMemberPermissions,
             'integration_types' => $this->integrationTypes,
-            'context' => $this->contexts,
+            'contexts' => $this->contexts,
             'nsfw' => $this->nsfw
         ];
     }
@@ -147,14 +155,38 @@ class GlobalCommand {
 class GlobalSlashCommand extends GlobalCommand {
     public array $options = [];
 
-    public function __construct(string $name, public string $description, ?\Closure $resolver=null, ?string $defaultMemberPermissions=null, ?array $nameLocalizations=null, public ?array $descriptionLocalizations=null, bool $nsfw=false) {
-        parent::__construct($name,$resolver,$defaultMemberPermissions,$nameLocalizations,$nsfw);
+    public function __construct(
+        string $name, public string $description, ?\Closure $resolver=null, ?array $integrationTypes=[IntegrationType::USER_INSTALL->value],
+        ?array $contexts=[InteractionContextType::GUILD->value,InteractionContextType::BOT_DM->value,InteractionContextType::PRIVATE_CHANNEL->value], ?string $defaultMemberPermissions=null,
+        ?array $nameLocalizations=null, public ?array $descriptionLocalizations=null, bool $nsfw=false
+    ) {
+        parent::__construct($name,$resolver,$integrationTypes,$contexts,$defaultMemberPermissions,$nameLocalizations,$nsfw);
         $descLength = strlen($description);
         if ($descLength < 1 || $descLength > 100) throw new \Exception("Command description too long for {$name}.");
     }
 
     public function addOption(ApplicationCommandOption $option) {
         $this->options[] = $option;
+        return $this;
+    }
+
+    public function getResolver(string $name):?callable {
+        if ($name === $this->name) return $this->resolver;
+        $aNameParts = preg_split('/\s+/',$name);
+        $cmd = $this;
+        if (count($aNameParts) > 1) {
+            array_shift($aNameParts);
+            $curr = $cmd;
+            foreach ($aNameParts as $namePart) {
+                assert($curr instanceof GlobalSlashCommand || $curr instanceof ApplicationCommandSubCommandOption || $curr instanceof ApplicationCommandSubCommandGroupOption);
+                foreach ($curr->options as $opt) {
+                    if (!($opt instanceof ApplicationCommandSubCommandOption) && !($opt instanceof ApplicationCommandSubCommandGroupOption)) continue;
+                    if ($opt->name === $namePart) { $curr = $opt; continue 2; }
+                }
+            }
+            if ($curr instanceof ApplicationCommandSubCommandOption) return $curr->resolver;
+        }
+        return null;
     }
 
     public function toArray() {
@@ -237,6 +269,7 @@ class GuildSlashCommand extends GuildCommand {
 
     public function addOption(ApplicationCommandOption $option) {
         $this->options[] = $option;
+        return $this;
     }
 
     public function getResolver(string $name):?callable {
