@@ -34,7 +34,9 @@ class RegisteredDiscordUser extends User {
         parent::__construct($id,$titles,$username);
     }
 
-    public function hasDiscordRoleWithDBName(LDPDO $pdo, LDValkey $valkey, string $guildId, string $roleName):bool {
+    public function hasDiscordRoleWithDBName(LDPDO $pdo, LDValkey $valkey, string $guildId, string $roleName, ?Discord $client=null):bool {
+        if (!isset($this->c_discordRoles[$guildId]) && $client != null) $this->loadDiscordRoles($client,$guildId);
+
         $serverRoles = Fetcher::getCachedServerRoles($pdo,$valkey,$guildId);
         foreach ($serverRoles as $r) if ($r['name'] === $roleName) {
             if (array_find($this->c_discordRoles[$guildId]??[],fn($v) => $v === $r['id']) !== null) return true;
