@@ -1001,7 +1001,7 @@ class Discord {
     }
 
     public static function msgEscapeCharacters(string $s) {
-        return str_replace(['*','/','#','\\'],['\*','\/','\#','\\\\'],$s);
+        return str_replace(['*','/','#','\\','_'],['\*','\/','\#','\\\\','\_'],$s);
     }
 }
 
