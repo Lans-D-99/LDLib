@@ -67,7 +67,7 @@ class ConnectionPool {
             Logger::log(LogLevel::ERROR,'ConnectionPool',"{$this->name}: Failed giving back a connection to pool, nConnectionsTracked={$this->nConnectionsTracked}, poolLength={$this->pool->length()}.");
             return false;
         }
-        if ($connection instanceof \LDLib\Database\LDPDO && $connection->inTransaction) {
+        if ($connection instanceof \LDLib\Database\LDPDO && $connection->isInTransaction()) {
             Logger::log(LogLevel::ERROR, "TRANSACTION LEFT OPEN", 'Transaction not explicitly closed.');
             throw new \Exception('Transaction not explicitly closed.');
         }
