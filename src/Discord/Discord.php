@@ -547,25 +547,25 @@ class Discord {
                 $context = new MessageCreateContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onMessageCreate as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'MESSAGE_UPDATE':
                 $context = new MessageUpdateContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onMessageUpdate as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'MESSAGE_REACTION_ADD':
                 $context = new MessageReactionAddContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onMessageReactionAdd as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'MESSAGE_REACTION_REMOVE':
                 $context = new MessageReactionRemoveContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onMessageReactionRemove as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'INTERACTION_CREATE':
                 $interaction = json_decode($frame->data,true)['d'];
@@ -573,32 +573,38 @@ class Discord {
                 switch ($i->type) {
                     case InteractionType::APPLICATION_COMMAND:
                         assert($i->data instanceof ApplicationCommandInteractionData);
-                        $f = $this->functionalities->getGuildSlashCommand($i->data->name)?->getResolver($i->data->getFullName())
-                            ?? $this->functionalities->getGlobalSlashCommand($i->data->name)?->getResolver($i->data->getFullName());
+
+                        $f = match ($i->data->type) {
+                            ApplicationCommandType::CHAT_INPUT->value => $this->functionalities->getGuildSlashCommand($i->data->name)?->getResolver($i->data->getFullName())
+                                ?? $this->functionalities->getGlobalSlashCommand($i->data->name)?->getResolver($i->data->getFullName()),
+                            ApplicationCommandType::USER->value => $this->functionalities->getGuildUserCommand($i->data->name)?->resolver,
+                            default => null
+                        };
                         if ($f == null) break;
+
                         $f(new SlashCommandContext($this,$frame,$pdo),$i->data,$pdo,$valkey);
-                        if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                        if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                         break;
                     case InteractionType::APPLICATION_COMMAND_AUTOCOMPLETE:
                         assert($i->data instanceof ApplicationCommandInteractionData);
                         $f = $this->functionalities->getAutocompleteResponse($i->data->name)?->resolver;
                         if ($f == null) break;
                         $f(new AutocompleteResponseContext($this,$frame,$pdo),$i->data,$pdo,$valkey);
-                        if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                        if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                         break;
                     case InteractionType::MESSAGE_COMPONENT:
                         assert($i->data instanceof MessageComponentInteractionData);
                         $f = $this->functionalities->getMsgComponentResponse($i->data->myCustomId)?->resolver;
                         if ($f == null) break;
                         $f(new MsgComponentResponseContext($this,$frame,$pdo),$i->data,$pdo,$valkey);
-                        if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                        if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                         break;
                     case InteractionType::MODAL_SUBMIT:
                         assert($i->data instanceof ModalSubmitInteractionData);
                         $f = $this->functionalities->getModalResponse($i->data->myCustomId)?->resolver;
                         if ($f == null) break;
                         $f(new ModalResponseContext($this,$frame,$pdo),$i->data,$pdo,$valkey);
-                        if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                        if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                         break;
                 }
                 break;
@@ -606,31 +612,31 @@ class Discord {
                 $context = new GuildMemberAddContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onGuildMemberAdd as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'GUILD_MEMBER_REMOVE':
                 $context = new GuildMemberRemoveContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onGuildMemberRemove as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'GUILD_MEMBER_UPDATE':
                 $context = new GuildMemberUpdateContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onGuildMemberUpdate as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'THREAD_CREATE':
                 $context = new ThreadCreateContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onThreadCreate as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             case 'VOICE_STATE_UPDATE':
                 $context = new VoiceStateUpdateContext($this,$frame,$pdo);
                 foreach ($this->functionalities->receivers_onVoiceStateUpdate as $f) {
                     $f($context,$pdo,$valkey);
-                    if ($pdo->inTransaction) { throw new \Exception("Transaction not closed."); }
+                    if ($pdo->isInTransaction()) { throw new \Exception("Transaction not closed."); }
                 } break;
             default: break;
         }

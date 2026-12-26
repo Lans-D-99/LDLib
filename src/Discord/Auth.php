@@ -71,6 +71,12 @@ class RegisteredDiscordUser extends User {
         );
     }
 
+    public static function initFromUserId(LDPDO $pdo, int $userId):self|false {
+        $rowUser = Fetcher::getUserWithId($pdo,$userId);
+        if ($rowUser === false) return false;
+        return self::initFromRow($rowUser);
+    }
+
     public static function initFromDiscordId(LDPDO $pdo, string $discordId):self|false {
         $rowUser = Fetcher::getUserWithDiscordId($pdo,$discordId);
         if ($rowUser === false) return false;

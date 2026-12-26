@@ -18,6 +18,7 @@
 namespace LDLib\Discord\Context;
 
 use LDLib\Database\LDPDO;
+use LDLib\Discord\ApplicationCommandType;
 use LDLib\Discord\Auth\RegisteredDiscordUser;
 use LDLib\Discord\Discord;
 use LDLib\Discord\InteractionCallbackType;
@@ -39,10 +40,12 @@ use Swoole\WebSocket\Frame;
 class Context {
     public array $raw;
     public RegisteredDiscordUser|false|null $user;
+    public RegisteredDiscordUser|false|null $targetUser;
 
     public function __construct(public Discord $client, public Frame $frame) {
         $this->raw = json_decode($frame->data,true);
         $this->user = null;
+        $this->targetUser = null;
     }
 }
 
@@ -147,6 +150,11 @@ class InteractionContext extends Context {
         if (isset($pdo)) {
             $this->user = RegisteredDiscordUser::initFromDiscordId($pdo,$this->o->user?->id??$this->o->member?->user->id);
             if ($this->user != null) $this->user->c_discordRoles[$this->o->guildId] = $this->o->member?->roles??[];
+
+            if ($this->o->data instanceof ApplicationCommandInteractionData && $this->o->data->type === ApplicationCommandType::USER->value && $this->o->data->targetId != null) {
+                $this->targetUser = RegisteredDiscordUser::initFromDiscordId($pdo,$this->o->data->targetId);
+                if ($this->targetUser != null) $this->targetUser->c_discordRoles[$this->o->guildId] = $this->o->data->resolved->members[$this->o->data->targetId]?->roles??[];
+            }
         }
     }
 
@@ -168,7 +176,7 @@ class AutocompleteResponseContext extends InteractionContext {
     public ?ApplicationCommandInteractionDataOption $focusedOption=null;
 
     public function __construct(Discord $client, Frame $frame, ?LDPDO $pdo=null) {
-        parent::__construct($client, $frame);
+        parent::__construct($client,$frame,$pdo);
         assert($this->o->data instanceof ApplicationCommandInteractionData);
         foreach ($this->o->data->options as $opt) if ($opt->focused === true) { $this->focusedOption = $opt; break; }
     }
