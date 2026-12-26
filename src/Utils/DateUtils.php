@@ -24,6 +24,12 @@ use DateTimeZone;
 use LDLib\ErrorType;
 use LDLib\OperationResult;
 
+class DateUtils {
+    public static function intervalToMs(\DateInterval $interval):int {
+        return (int)(($interval->days*86400+$interval->h*3600+$interval->i*60+$interval->s)*1000+$interval->f*1000);
+    }
+}
+
 function date_at_start_of_day(string $dateString) {
     return new DateTime(new DateTimeImmutable($dateString)->format('Y-m-d'));
 }
