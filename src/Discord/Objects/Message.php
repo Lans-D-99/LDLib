@@ -468,6 +468,7 @@ class CreateMessage {
 
     public function addComponent(Component $c) {
         $this->components[] = $c;
+        return $this;
     }
 
     public function toArray() {
