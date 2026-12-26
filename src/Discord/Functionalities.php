@@ -64,6 +64,7 @@ class Functionalities {
     public function addGuildSlashCommand(GuildSlashCommand $cmd) { return $this->guildSlashCommands[$cmd->name] = $cmd; }
     public function addGuildUserCommand(GuildUserCommand $cmd) { return $this->guildUserCommands[$cmd->name] = $cmd; }
     public function addGuildMessageCommand(GuildMessageCommand $cmd) { return $this->guildMessageCommands[$cmd->name] = $cmd; }
+    public function getGuildUserCommand(string $name):?GuildUserCommand { return $this->guildUserCommands[explode(' ',$name,1)[0]]??null; }
     public function getGuildSlashCommand(string $name):?GuildSlashCommand { return $this->guildSlashCommands[explode(' ',$name,1)[0]]??null; }
 
     public function addMsgComponentResponse(MsgComponentResponse $res) { return $this->msgComponentResponses[$res->name] = $res; }
@@ -115,6 +116,7 @@ class Functionalities {
     public function getGuildCommandsArray():array {
         $a = [];
         foreach ($this->guildSlashCommands as $cmd) $a[] = $cmd->toArray();
+        foreach ($this->guildUserCommands as $cmd) $a[] = $cmd->toArray();
         return $a;
     }
 }
