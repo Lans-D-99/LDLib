@@ -33,9 +33,9 @@ class LDPDO {
     public string $instanceId;
     public ?\PDO $pdo;
     public array $locks = [];
-    public int $nSkipTransactionCommands = 0;
 
-    public bool $inTransaction = false;
+    public int $nSkipTransactionCommands = 0;
+    public int $transactionDepth = 0;
 
     public function __construct(public ?Context $context=null) {
         $this->instanceId = bin2hex(random_bytes(8));
@@ -45,24 +45,38 @@ class LDPDO {
     public function query(string $query, ?int $fetchMode = null, ?int $cost=null):\PDOStatement|false {
         $isTransactionCommand = self::isTransactionCommand($query);
         if ($this->nSkipTransactionCommands > 0 && $isTransactionCommand) return false;
-        if ($this->context != null) $this->context->dbcost += $cost ?? 1;
+
         if ($isTransactionCommand) {
-            if ($query === 'START TRANSACTION') $this->inTransaction = true;
-            else if ($query === 'COMMIT' || $query === 'ROLLBACK') $this->inTransaction = false;
+            if ($query === 'START TRANSACTION') {
+                $this->transactionDepth++;
+                if ($this->transactionDepth > 1) return false;
+            } else if ($query === 'COMMIT' || $query === 'ROLLBACK') {
+                $this->transactionDepth--;
+                if ($this->transactionDepth >= 1) return false;
+            }
         }
+        if ($this->context != null) $this->context->dbcost += $cost ?? 1;
         return $this->pdo->query($query,$fetchMode);
     }
 
     public function prepare(string $query, array $options=[], ?int $cost=null):\PDOStatement|false {
         $isTransactionCommand = self::isTransactionCommand($query);
         if ($this->nSkipTransactionCommands > 0 && $isTransactionCommand) return false;
-        if ($this->context != null) $this->context->dbcost += $cost ?? 1;
+
         if ($isTransactionCommand) {
-            if ($query === 'START TRANSACTION') $this->inTransaction = true;
-            else if ($query === 'COMMIT' || $query === 'ROLLBACK') $this->inTransaction = false;
+            if ($query === 'START TRANSACTION') {
+                $this->transactionDepth++;
+                if ($this->transactionDepth > 1) return false;
+            } else if ($query === 'COMMIT' || $query === 'ROLLBACK') {
+                $this->transactionDepth--;
+                if ($this->transactionDepth >= 1) return false;
+            }
         }
+        if ($this->context != null) $this->context->dbcost += $cost ?? 1;
         return $this->pdo->prepare($query,$options);
     }
+
+    function isInTransaction() { return $this->transactionDepth > 0; }
 
     function getLock(string $name, int $timeout):bool {
         $b = $this->query("SELECT GET_LOCK('$name', $timeout)")->fetch(\PDO::FETCH_NUM)[0] === 1;
@@ -82,19 +96,21 @@ class LDPDO {
             $this->releaseAllLocks();
         }
 
-        if ($this->inTransaction != null && !$rollback) {
+        if ($this->transactionDepth > 0 && !$rollback) {
             Logger::log(LogLevel::ERROR, "TRANSACTION LEFT OPEN", 'Transaction not explicitly closed.');
             throw new \Exception('Transaction not explicitly closed.');
         }
 
         if ($rollback) $this->query('ROLLBACK');
 
+        $this->transactionDepth = 0;
         $this->nSkipTransactionCommands = 0;
         if ($this->context != null) $this->context->pdoConnsTraces->remove($this->instanceId,'');
         WorkerContext::$pdoConnectionPool->put($this);
     }
 
     public function close() {
+        $this->transactionDepth = 0;
         $this->nSkipTransactionCommands = 0;
         $this->pdo = null;
     }
@@ -116,6 +132,7 @@ class LDPDO {
             $this->query('SELECT 1');
         } catch (PDOException $e) {
             $this->pdo = PDO::getConnection();
+            $this->transactionDepth = 0;
             $this->nSkipTransactionCommands = 0;
         }
     }
