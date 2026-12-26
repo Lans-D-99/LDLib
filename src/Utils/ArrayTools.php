@@ -115,4 +115,39 @@ function array_to_string(array $a, $startingString='', $delimiter=',', ?\Closure
 	}
 	return $s;
 }
+
+class ArrayTools {
+	public static function hierarchySort(array $a, string $idKey='id', string $parentKey='parent_id') {
+		$res = [];
+		$rest = [];
+		foreach ($a as $v) {
+			if (($v[$parentKey]??null) === null || ($v[$parentKey]??null) === false) $res[] = ['value' => $v, 'children'=>[]];
+			else $rest[] = $v;
+		}
+
+        $currParents = [];
+        foreach ($res as $k => $v) { $currParents[] =& $res[$k]; }
+
+		$rest2 = $rest;
+        $rest = [];
+        while (!empty($rest2) && !empty($currParents)) {
+            foreach ($rest2 as $item) {
+                $parentId = $item[$parentKey];
+                $parentItemKey = array_find_key($currParents,fn($v) => $v['value'][$idKey] === $parentId);
+                if ($parentItemKey !== null) $currParents[$parentItemKey]['children'][] = ['value' => $item, 'children' => []];
+                else $rest[] = $item;
+            }
+            if (count($rest) > 0) {
+                $rest2 = $rest;
+                $rest = [];
+                $newCurrParents = [];
+                foreach ($currParents as $kParent => $parent)
+                    foreach ($parent['children'] as $key => $item) $newCurrParents[] =& $currParents[$kParent]['children'][$key];
+                $currParents = $newCurrParents;
+            } else break;
+        }
+
+        return $res;
+	}
+}
 ?>
