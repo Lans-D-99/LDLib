@@ -169,7 +169,7 @@ class Message {
         $message->thread = $data['thread']??null;
         $message->components = $data['components']??[];
 
-        $message->stickerItems = array_map(fn($v) => Reaction::fromArray($v), $data['sticker_items']??[]);
+        $message->stickerItems = array_map(fn($v) => MessageStickerItem::fromArray($v), $data['sticker_items']??[]);
 
         $message->position = $data['position']??null;
         $message->roleSubscriptionData = isset($data['role_subscription_data']) ? RoleSubscriptionData::fromArray($data['role_subscription_data']) : null;
