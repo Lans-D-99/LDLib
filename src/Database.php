@@ -174,7 +174,7 @@ class DatabaseUtils {
         $executeVals_filteredForWhere = null;
         if ($executeVals != null) {
             $executeVals_filteredForWhere = [];
-            foreach ($executeVals as $k => $v) if (str_contains($whereCond,$k)) $executeVals_filteredForWhere[$k] = $v;
+            foreach ($executeVals as $k => $v) if (str_contains($whereCond,$k) || str_contains($dbLoc,$k)) $executeVals_filteredForWhere[$k] = $v;
             if (count($executeVals_filteredForWhere) == 0) $executeVals_filteredForWhere = null;
         }
 
