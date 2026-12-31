@@ -114,12 +114,12 @@ class WeightedCollection {
     }
 
     private function updateProbabilities() {
-        $total = array_reduce($this->items,fn($v,$item) => $v+$item['weight']);
+        $total = array_reduce($this->items,fn($v,$item) => $v+$item['weight']+$item['weight']*max($item['mod'],-1));
         $remaining = 1;
         foreach ($this->items as $k => &$item) {
             if ($k === array_key_last($this->items)) $item['p'] = $remaining;
             else {
-                $item['p'] = ($item['weight']+$item['weight']*$item['mod'])/$total;
+                $item['p'] = ($item['weight']+$item['weight']*max($item['mod'],-1))/$total;
                 $remaining -= $item['p'];
             }
         }
